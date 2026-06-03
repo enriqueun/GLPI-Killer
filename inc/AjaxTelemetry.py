@@ -16,6 +16,8 @@ class AjaxTelemetry:
     def getGLPIVersion(self):
         try:
             Config.VERSION = Config.AJAX_TELEMETRY['glpi']['version']
+            Config.VERSION_CONFIDENCE = "high"
+            Config.VERSION_METHOD = "ajax telemetry"
             return True
         except:
             return False

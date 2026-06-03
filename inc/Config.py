@@ -4,38 +4,56 @@ requests.packages.urllib3.disable_warnings()
 # Debug mode is disable by default
 DEBUG = False
 
-# Base URL of the scanned GLPI
+# Base URL of the target GLPI
 GLPI_URL = ""
 
-# Root folder of the scanned GLPI
+# Root folder of the target GLPI
 SERVER_ROOT = ""
 
-# Version of the scanned GLPI
+# Version of the target GLPI
 VERSION = ""
+VERSION_CONFIDENCE = ""
+VERSION_METHOD = ""
+VERSION_EVIDENCE = []
+VERSION_HINTS = []
+VERSION_REASONING = []
+CVE_SURFACE_EVIDENCE = []
 
 # Default value of JSON Telemetry page
 AJAX_TELEMETRY = {}
 
-# By default do not perfom all checks on GLPI
-ALLCHECK = False
+# Internal flag: true when no module selector was passed, so the default run is aggressive.
+FULLHUNT = False
 
-# By default do not perfom credentials checks on GLPI
-CREDSCHECK = False
+# By default do not run CVE correlation on GLPI
+EXPLOIT = False
 
-# By default do not perfom credentials checks on GLPI
+# By default do not run the credential matrix on GLPI
+CREDSMATRIX = False
+
+# By default do not use a credential matrix file
 CREDSFILE = False
 
-# By default do not perfom files checks on GLPI
-FILESCHECK = False
+# By default do not run exposure modules on GLPI
+EXPOSUREHUNT = False
 
-# By default do not perfom plugins checks on GLPI
-PLUGINSCHECK = False
+# By default do not run plugin hunt modules on GLPI
+PLUGINHUNT = False
 
 # Proxy configuration
 PROXY = {"http"  : "", "https" : ""}
 
 # Custom header configuration {"header" : "value"}
 HEADERS = {}
+
+# Try to refresh GLPI release CVEs from GitHub at runtime.
+ONLINE_CVES = True
+GLPI_RELEASES_API = "https://api.github.com/repos/glpi-project/glpi/releases?per_page=100"
+GLPI_LATEST_RELEASES = {"10.0": "10.0.25", "11.0": "11.0.7"}
+ONLINE_FINGERPRINT = True
+VERSION_CANDIDATES = []
+FINGERPRINT_MAX_ASSETS = 3
+FINGERPRINT_MAX_TAGS = 80
 
 COOKIE = ""
 
@@ -47,6 +65,9 @@ SERVER = ['/phpmyadmin',
 FILES = ['/ajax/telemetry.php',
         '/CHANGELOG.md',
         '/status.php',
+        '/package.json',
+        '/composer.lock',
+        '/vendor/composer/installed.json',
         '/files/_log/cron.log',
         '/files/_log/event.log',
         '/files/_log/php-errors.log',
@@ -253,7 +274,7 @@ CVE = [
        ['GLPI', [['>=', '10.0.0'],['<', '10.0.4']], 'Stored XSS through asset inventory', 'https://github.com/glpi-project/glpi/security/advisories/GHSA-w7wc-728f-6mm8', 'CVE-2022-39371'],     
        ['GLPI', [['>= ', '10.0.0'],['<', '10.0.4']], 'Stored XSS in entity name', 'https://huntr.dev/bounties/d3c269fc-a865-425f-89e1-15fb32e85e96/', 'CVE-2022-39373'],     
        ['GLPI', [['>=', '0.84'],['<', '10.0.4']], 'XSS through public RSS feed', 'https://huntr.dev/bounties/b45146ef-0f1a-4de9-90be-5c4d78b34fdf/', 'CVE-2022-39375'],     
-       ['GLPI', [['>=', '10.0.0'],['<', '10.0.6']], 'Improper input validation on emails links', 'https://huntr.dev/bounties/3557ccc4-9325-41e8-ae01-18685adcd888/', 'CVE-2022-39376'],     
+       ['GLPI', [['>=', '10.0.0'],['<', '10.0.4']], 'Improper input validation on emails links', 'https://huntr.dev/bounties/3557ccc4-9325-41e8-ae01-18685adcd888/', 'CVE-2022-39376'],
        ['GLPI', [['>=', '0.70'],['<', '9.5.12']], 'Improper input validation on emails links', 'https://huntr.dev/bounties/3557ccc4-9325-41e8-ae01-18685adcd888/', 'CVE-2022-39376'],     
        ['GLPI', [['>=', '10.0.0'],['<', '10.0.6']], 'XSS Stored inside Standard Interface Help Link href attribute', 'https://huntr.dev/bounties/67f2f5da-5316-4bae-96b6-b0f0d719c4bf/', 'CVE-2022-41941'],     
        ['GLPI', [['>=', '0.70'],['<', '9.5.12']], 'XSS Stored inside Standard Interface Help Link href attribute', 'https://huntr.dev/bounties/67f2f5da-5316-4bae-96b6-b0f0d719c4bf/', 'CVE-2022-41941'],     
@@ -265,3 +286,204 @@ CVE = [
        ['GLPI', [['>=', '10.0.0'],['<', '10.0.6']], 'Unauthorized access to inventory files', 'https://github.com/glpi-project/glpi/security/advisories/GHSA-3ghv-p34r-5ghx', 'CVE-2023-22500'],     
        ['GLPI', [['>=', '10.0.0'],['<', '10.0.6']], 'Unauthorized access to data export', 'https://github.com/glpi-project/glpi/security/advisories/GHSA-6565-hm87-24hf', 'CVE-2023-23610'], 
        ]
+
+
+def _release_cves(fixed_version, issues):
+    parts = fixed_version.split(".")
+    base_version = parts[0] + "." + parts[1] + ".0"
+    release_url = "https://github.com/glpi-project/glpi/releases/tag/" + fixed_version
+    return [
+        ["GLPI", [[">=", base_version], ["<", fixed_version]], desc, release_url, cve]
+        for cve, desc in issues
+    ]
+
+
+# Security issues documented in GLPI release notes after the original project CVE table.
+CVE += _release_cves("9.5.4", [
+    ("CVE-2021-21255", "Low: Entities switch IDOR"),
+])
+CVE += _release_cves("9.5.7", [
+    ("CVE-2022-21719", "Reflected XSS using reload button"),
+])
+CVE += _release_cves("9.5.8", [
+    ("CVE-2022-24868", "XSS / open redirect via SVG file upload"),
+    ("CVE-2022-24869", "Cross Site CSS Injection"),
+])
+CVE += _release_cves("9.5.9", [
+    ("CVE-2022-31143", "Leak of sensitive informations through login page error"),
+    ("CVE-2022-35914", "Command injection using a third-party library script"),
+    ("CVE-2022-35945", "XSS through registration API"),
+    ("CVE-2022-35946", "SQL injection through plugin controller"),
+    ("CVE-2022-36112", "Blind Server-Side Request Forgery (SSRF) in RSS feeds and planning"),
+])
+CVE += _release_cves("9.5.10", [
+    ("CVE-2022-39234", "User's session persist after permanently deleting his account"),
+    ("CVE-2022-39262", "Stored XSS on login page"),
+    ("CVE-2022-39276", "Blind Server-Side Request Forgery (SSRF) in RSS feeds and planning"),
+    ("CVE-2022-39277", "XSS in external links"),
+    ("CVE-2022-39323", "SQL Injection on REST API"),
+    ("CVE-2022-39370", "Improper access to debug panel"),
+    ("CVE-2022-39372", "Stored XSS in user information"),
+    ("CVE-2022-39375", "XSS through public RSS feed"),
+    ("CVE-2022-39376", "Improper input validation on emails links"),
+])
+CVE += _release_cves("9.5.12", [
+    ("CVE-2023-23610", "Moderate: Unauthorized access to data export"),
+])
+CVE += _release_cves("10.0.3", [
+    ("CVE-2022-35914", "Command injection using a third-party library script"),
+])
+CVE += _release_cves("10.0.7", [
+    ("CVE-2023-28849", "High: SQL injection and stored XSS via inventory agent request"),
+    ("CVE-2023-28632", "High: Account takeover by authenticated user"),
+    ("CVE-2023-28838", "High: SQL injection through dynamic reports"),
+    ("CVE-2023-28852", "Moderate: Stored XSS through dashboard administration"),
+    ("CVE-2023-28634", "Moderate: Privilege escalation from technician to super-admin"),
+    ("CVE-2023-28636", "Moderate: Stored XSS on external links"),
+    ("CVE-2023-28639", "Moderate: Reflected XSS in search pages"),
+    ("CVE-2023-28633", "Low: Blind SSRF in RSS feeds"),
+])
+CVE += _release_cves("9.5.13", [
+    ("CVE-2023-28632", "High: Account takeover by authenticated user"),
+    ("CVE-2023-28838", "High: SQL injection through dynamic reports"),
+    ("CVE-2023-28852", "Moderate: Stored XSS through dashboard administration"),
+    ("CVE-2023-28636", "Moderate: Stored XSS on external links"),
+    ("CVE-2023-28639", "Moderate: Reflected XSS in search pages"),
+    ("CVE-2023-28634", "Moderate: Privilege escalation from technician to super-admin"),
+    ("CVE-2023-28633", "Low: Blind SSRF in RSS feeds"),
+])
+CVE += _release_cves("10.0.8", [
+    ("CVE-2023-35924", "High: SQL injection via inventory agent request"),
+    ("CVE-2023-36808", "High: SQL injection through Computer Virtual Machine information"),
+    ("CVE-2023-35939", "Moderate: Unauthorized access to dashboard data"),
+    ("CVE-2023-35940", "Moderate: Unauthenticated access to dashboard data"),
+    ("CVE-2023-34244", "Moderate: Reflected XSS in search pages"),
+    ("CVE-2023-34107", "Moderate: Unauthorized access to knowledge base items"),
+    ("CVE-2023-34106", "Moderate: Unauthorized access to user data"),
+])
+CVE += _release_cves("10.0.9", [
+    ("CVE-2023-37278", "Moderate: SQL injection in dashboard administration"),
+])
+CVE += _release_cves("10.0.10", [
+    ("CVE-2023-42802", "Critical: Unallowed PHP script execution"),
+    ("CVE-2023-41320", "High: Account takeover via SQL injection in UI layout preferences"),
+    ("CVE-2023-41326", "High: Account takeover via Kanban feature"),
+    ("CVE-2023-41324", "High: Account takeover through API"),
+    ("CVE-2023-42462", "High: File deletion through document upload process"),
+    ("CVE-2023-41321", "Moderate: Sensitive fields enumeration through API"),
+    ("CVE-2023-41322", "Moderate: Privilege escalation from technician to super-admin"),
+    ("CVE-2023-41323", "Moderate: Users login enumeration by unauthenticated user"),
+    ("CVE-2023-41888", "Moderate: Phishing through a login page malicious URL"),
+    ("CVE-2023-42461", "Moderate: SQL injection in ITIL actors"),
+])
+CVE += _release_cves("10.0.11", [
+    ("CVE-2023-43813", "Moderate: Authenticated SQL injection"),
+    ("CVE-2023-46727", "High: SQL injection through inventory agent request"),
+    ("CVE-2023-46726", "High: Remote code execution from LDAP server configuration form on PHP 7.4"),
+])
+CVE += _release_cves("10.0.12", [
+    ("CVE-2024-23645", "Moderate: Reflected XSS in reports pages"),
+    ("CVE-2023-51446", "Moderate: LDAP injection during authentication"),
+])
+CVE += _release_cves("10.0.13", [
+    ("CVE-2024-27096", "High: SQL injection through the search engine"),
+    ("CVE-2024-27098", "Moderate: Blind SSRF using arbitrary object instantiation"),
+    ("CVE-2024-27104", "Moderate: Stored XSS in dashboards"),
+    ("CVE-2024-27914", "Moderate: Reflected XSS in debug mode"),
+    ("CVE-2024-27930", "Moderate: Sensitive fields access through dropdowns"),
+    ("CVE-2024-27937", "Moderate: Users emails enumeration"),
+])
+CVE += _release_cves("10.0.15", [
+    ("CVE-2024-31456", "High: Authenticated SQL injection from map search"),
+    ("CVE-2024-29889", "High: Account takeover via SQL injection in saved searches feature"),
+])
+CVE += _release_cves("10.0.16", [
+    ("CVE-2024-37148", "High: Account takeover via SQL injection in AJAX scripts"),
+    ("CVE-2024-37149", "High: Remote code execution through the plugin loader"),
+    ("CVE-2024-37147", "Moderate: Authenticated file upload to restricted tickets"),
+])
+CVE += _release_cves("10.0.17", [
+    ("CVE-2024-50339", "Critical: Unauthenticated session hijacking"),
+    ("CVE-2024-40638", "High: Account takeover through SQL injection"),
+    ("CVE-2024-43416", "High: Users email enumeration by unauthenticated user"),
+    ("CVE-2024-47758", "High: Account takeover without privilege escalation through the API"),
+    ("CVE-2024-47761", "High: Account takeover via the password reset feature"),
+    ("CVE-2024-47760", "High: Account takeover via API"),
+    ("CVE-2024-48912", "High: Insecure account deletion by authenticated user"),
+    ("CVE-2024-45608", "Moderate: Authenticated SQL injection"),
+    ("CVE-2024-41679", "Moderate: Authenticated SQL injection in ticket form"),
+    ("CVE-2024-45611", "Moderate: Stored XSS in RSS feeds"),
+    ("CVE-2024-47759", "Moderate: Stored XSS via document upload"),
+    ("CVE-2024-43417", "Moderate: Multiple reflected XSS"),
+    ("CVE-2024-43418", "Moderate: Multiple reflected XSS"),
+    ("CVE-2024-45609", "Moderate: Multiple reflected XSS"),
+    ("CVE-2024-45610", "Moderate: Multiple reflected XSS"),
+    ("CVE-2024-41678", "Moderate: Multiple reflected XSS"),
+])
+CVE += _release_cves("10.0.18", [
+    ("CVE-2025-24799", "High: Unauthenticated SQL injection through the inventory endpoint"),
+    ("CVE-2025-24801", "High: Authenticated remote code execution"),
+    ("CVE-2025-21619", "High: SQL injection through the rules configuration"),
+    ("CVE-2024-11955", "Moderate: Open redirection"),
+    ("CVE-2025-21627", "Moderate: Reflected XSS in search page"),
+    ("CVE-2025-21626", "Moderate: Exposure of sensitive information in status.php endpoint"),
+    ("CVE-2025-23024", "Moderate: Plugins disabled by unauthenticated user"),
+    ("CVE-2025-23046", "Moderate: Unauthorized authentication by email using the OAuthIMAP plugin"),
+    ("CVE-2025-25192", "Moderate: Unauthorized access to debug mode"),
+])
+CVE += _release_cves("10.0.19", [
+    ("CVE-2025-27514", "Stored XSS on projects kanban"),
+    ("CVE-2025-52567", "Blind SSRF in RSS feeds and planning"),
+    ("CVE-2025-52897", "XSS and open redirection in planning"),
+    ("CVE-2025-53008", "Mail receiver credentials exfiltration"),
+    ("CVE-2025-53357", "Reservations modification by unauthorized user"),
+    ("CVE-2025-53113", "Access to unallowed items information through external links"),
+    ("CVE-2025-53111", "Data exposure to non allowed users"),
+    ("CVE-2025-53112", "Data removal from allowed users"),
+    ("CVE-2025-53105", "Unauthorized rules execution order update"),
+])
+CVE += _release_cves("10.0.21", [
+    ("CVE-2025-64516", "High: Unauthorized access to documents"),
+    ("CVE-2025-59935", "Moderate: Unauthenticated stored XSS through the inventory endpoint"),
+    ("CVE-2025-64520", "Moderate: Unauthorized access to Knowledge Base items through the API"),
+])
+CVE += _release_cves("11.0.3", [
+    ("CVE-2025-64516", "High: Unauthorized access to documents"),
+    ("CVE-2025-66417", "High: Unauthenticated SQL injection"),
+])
+CVE += _release_cves("10.0.23", [
+    ("CVE-2026-22044", "Moderate: Authenticated SQL injection"),
+    ("CVE-2026-23624", "Moderate: Session stealing on externally authenticated user change"),
+])
+CVE += _release_cves("11.0.5", [
+    ("CVE-2026-23624", "Moderate: Session stealing on externally authenticated user change"),
+    ("CVE-2026-22248", "High: Remote code execution via malicious upload"),
+    ("CVE-2026-22247", "Moderate: SSRF via webhooks"),
+])
+CVE += _release_cves("10.0.24", [
+    ("CVE-2026-25932", "High: Stored XSS in Supplier"),
+    ("CVE-2026-29047", "High: Authenticated SQL injection"),
+])
+CVE += _release_cves("11.0.6", [
+    ("CVE-2026-26026", "Critical: Server-side template injection"),
+    ("CVE-2026-26027", "High: Stored XSS via inventory"),
+    ("CVE-2026-26263", "High: Unauthenticated SQL injection via search engine"),
+    ("CVE-2026-25937", "Moderate: MFA bypass"),
+    ("CVE-2026-25936", "Moderate: Authenticated SQL injection"),
+    ("CVE-2026-29047", "High: Authenticated SQL injection"),
+])
+CVE += _release_cves("10.0.25", [
+    ("CVE-2026-42320", "Medium: Arbitrary files access"),
+    ("CVE-2026-42321", "High: Stored XSS in asset locks"),
+    ("CVE-2026-5385", "High: Stored XSS in knowledge base"),
+    ("CVE-2026-42318", "High: Arbitrary item deletion via planning"),
+    ("CVE-2026-42317", "High: Arbitrary files deletion by technician"),
+])
+CVE += _release_cves("11.0.7", [
+    ("CVE-2026-32312", "Medium: Unauthorized export of form structure"),
+    ("CVE-2026-42320", "Medium: Arbitrary files access"),
+    ("CVE-2026-5385", "High: Stored XSS in knowledge base"),
+    ("CVE-2026-40108", "High: Stored XSS in ITIL Costs"),
+    ("CVE-2026-42318", "High: Arbitrary item deletion via planning"),
+    ("CVE-2026-42317", "High: Arbitrary files deletion by technician"),
+])
