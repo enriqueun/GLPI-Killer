@@ -10,111 +10,114 @@
                 GLPI offensive recon. Version lock. CVE arsenal.
 ```
 
-**GLPI-Killer** e uma console ofensiva de reconhecimento para GLPI feita para
-separar chute de evidencia. Ela mapeia a superficie exposta, tenta travar a
-versao real do GLPI por multiplos fingerprints, correlaciona CVEs oficiais por
-release e executa blades ativos seguros para apontar onde o alvo esta sangrando.
+**GLPI-Killer** is an offensive reconnaissance console for GLPI targets. It is
+built to turn noisy exposure checks into structured evidence: lock the GLPI
+version, map exposed surfaces, correlate official release CVEs, and run safe
+active blades that show where the target is weak.
 
-Nao e um scanner preguicoso que grita vulneravel so porque recebeu HTTP 200.
-O GLPI-Killer classifica cada achado por confiabilidade, mostra a base tecnica
-do julgamento e deixa claro o que foi confirmado, o que e risco por versao e o
-que e apenas superficie acessivel.
+This is not a lazy HTTP-200 scanner. GLPI-Killer separates confirmed evidence,
+version-based risk, medium-confidence indicators, and low-confidence surfaces.
+Every result is tagged with confidence so you know what is proven, what is
+version-derived, and what still needs controlled validation.
 
-> Use somente em ambientes seus ou em testes explicitamente autorizados.
+> Use only on systems you own or are explicitly authorized to assess.
 
-## O Que Ele Faz
+## Why It Hits Hard
 
-- **Recon agressivo por padrao**: passou `-u`, ele roda o arsenal completo.
-- **Version trace inteligente**: procura versao em telemetry, status, assets,
-  source maps, metadados expostos, changelog e hashes de releases oficiais.
-- **CVE arsenal atualizado**: cruza a versao detectada com CVEs historicas,
-  CVEs novas de releases oficiais e janelas de risco por branch.
-- **Active CVE blades**: valida superficies com requisicoes GET nao destrutivas.
-- **Anti falso positivo**: nao confia so em status code; detecta redirect de
-  login, pagina generica, `403`, HTML fake e resposta que nao bate com o tipo
-  esperado.
-- **Exposure hunt**: procura arquivos sensiveis, logs, metadata, storage,
-  diretorios e ferramentas de servidor.
-- **Plugin hunt**: tenta identificar plugins reais sem aceitar redirect/login
-  como prova.
-- **Credential matrix**: testa credenciais padrao ou wordlist `user:password`.
-- **Kill report final**: saida organizada com cores, totais, evidencia, risco,
-  janelas de CVE e grau de confiabilidade.
+- **Aggressive by default**: pass `-u` and the full arsenal runs.
+- **Smart version tracing**: telemetry, status endpoints, public assets, source
+  maps, exposed metadata, changelog hints, asset URLs, and official release
+  hash comparisons.
+- **Release-aware CVE arsenal**: local historical CVEs plus security issues
+  extracted from official GLPI releases.
+- **Safe active CVE blades**: non-destructive GET probes for exposed surfaces
+  related to inventory, API, documents, search, planning, webhooks, forms,
+  templates, auth, and storage.
+- **False-positive control**: login redirects, generic GLPI login pages, `403`,
+  fake HTML, and mismatched response bodies are not treated as confirmed proof.
+- **Exposure hunting**: logs, metadata, build files, storage paths, server tools,
+  telemetry, status endpoints, and sensitive default locations.
+- **Plugin hunting**: plugin detection without accepting redirects or login pages
+  as evidence.
+- **Credential matrix**: built-in default credential checks or a custom
+  `user:password` file.
+- **Kill report**: colored final report with evidence, CVE windows, confidence
+  levels, module totals, warnings, and errors.
 
-## Niveis De Confianca
+## Confidence Levels
 
-O relatorio final usa labels para evitar leitura errada:
+GLPI-Killer labels findings so the report can be read fast and defended later:
 
 ```text
-[CONFIRMED]     Evidencia direta: arquivo exposto, plugin real, credencial valida ou indicador forte.
-[VERSION-RISK]  CVE bate pela versao travada. Nao significa exploit ativo, mas a janela vulneravel fecha.
-[INDICATOR]     Indicador medio por superficie segura ou endpoint com marcador relevante.
-[SURFACE]       Superficie de baixa confianca. Rota existe, mas pode estar protegida por auth/403.
-[MISS]          Testado e nao exposto pelo metodo seguro atual.
+[CONFIRMED]     Direct evidence: exposed file, real plugin, valid credential, or strong active indicator.
+[VERSION-RISK]  CVE matched by the locked GLPI version. Not active exploitation proof.
+[INDICATOR]     Medium-confidence safe indicator. Useful, but still not exploit proof.
+[SURFACE]       Low-confidence reachable route or surface, often auth-gated or blocked by 403.
+[MISS]          Checked and not exposed by the current safe test.
 ```
 
-Regra pratica: **CONFIRMED e VERSION-RISK importam primeiro**. SURFACE e pista
-para investigar, nao prova de comprometimento.
+Read order: **CONFIRMED first, VERSION-RISK second, INDICATOR third**. SURFACE
+is a lead for investigation, not a vulnerability claim by itself.
 
-## Ordem De Ataque
+## Attack Flow
 
-O modo padrao roda nessa ordem:
+The default aggressive mode runs in this order:
 
-1. **Target recon**: valida o alvo, normaliza URL e coleta headers.
-2. **Version trace**: tenta travar a versao por evidencias diretas e hashes.
-3. **Exposure hunt**: arquivos, logs, storage, status, telemetry e server paths.
-4. **Plugin hunt**: identificacao de plugins e tentativa de extrair versao.
-5. **CVE arsenal**: correlacao por versao e blades ativos seguros.
-6. **Credential matrix**: tentativas de login ficam por ultimo.
+1. **Target recon**: normalize the URL, validate the target, collect headers.
+2. **Version trace**: lock or infer the GLPI version from multiple fingerprints.
+3. **Exposure hunt**: check files, logs, storage, status, telemetry, and server paths.
+4. **Plugin hunt**: identify exposed plugins and attempt version extraction.
+5. **CVE arsenal**: correlate the locked version, then run active CVE blades.
+6. **Credential matrix**: login attempts run last.
 
-Essa ordem e intencional: primeiro o programa entende o alvo, depois mede a
-superficie, depois cruza CVE, e so no final toca em login.
+The order is deliberate. GLPI-Killer understands the target first, maps the
+surface second, correlates CVEs third, and only then touches authentication.
 
-## Instalacao
+## Installation
 
 ```bash
-git clone <seu-repositorio>/GLPI-Killer.git
+git clone https://github.com/enriqueun/GLPI-Killer.git
 cd GLPI-Killer
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-O binario principal tambem tenta reexecutar automaticamente usando `.venv`
-quando ela existe.
+When `.venv` exists, the main script re-executes itself inside the virtual
+environment automatically.
 
-## Uso Rapido
+## Quick Start
 
-Modo agressivo completo:
-
-```bash
-./GLPI-Killer.py -u https://glpi.alvo.local
-```
-
-So CVE arsenal:
+Full aggressive mode:
 
 ```bash
-./GLPI-Killer.py -u https://glpi.alvo.local -e
+./GLPI-Killer.py -u https://glpi.target.local
 ```
 
-Forcar uma versao quando voce ja sabe a versao real:
+CVE arsenal only:
 
 ```bash
-./GLPI-Killer.py -u https://glpi.alvo.local -e --version 10.0.18
+./GLPI-Killer.py -u https://glpi.target.local -e
 ```
 
-Credential matrix com arquivo:
+Force a known GLPI version:
 
 ```bash
-./GLPI-Killer.py -u https://glpi.alvo.local -C creds.txt
+./GLPI-Killer.py -u https://glpi.target.local -e --version 10.0.18
 ```
 
-Formato do arquivo:
+Credential matrix with a custom file:
+
+```bash
+./GLPI-Killer.py -u https://glpi.target.local -C creds.txt
+```
+
+Credential file format:
 
 ```text
 admin:admin
 glpi:glpi
-tecnico:SenhaForte123
+tech:Password123
 ```
 
 ## Help
@@ -138,50 +141,68 @@ optional arguments:
   --offline-cves     Disable GitHub release CVE refresh and online asset fingerprinting
 ```
 
-## O Que Ele Procura
+## What It Looks For
 
-**Versao e fingerprint**
+**Version and fingerprinting**
 
-- GLPI exposto no HTML.
+- GLPI version markers in HTML.
 - `ajax/telemetry.php`.
 - `status.php`.
 - `public/lib/*.js.map`.
-- `build/manifest.json` e `entrypoints.json`.
+- `build/manifest.json` and `entrypoints.json`.
 - `composer.lock`, `package.json`, `vendor/composer/installed.json`.
-- Hashes de assets comparados contra tags oficiais do GLPI.
+- Public asset hashes compared against official GLPI tags.
 
-**Exposicao**
+**Exposure**
 
-- Logs em `files/_log`.
+- Logs in `files/_log`.
 - `CHANGELOG.md`.
-- metadata de build e dependencias.
-- storage em `files`, `_uploads`, `_dumps`, `_inventories`.
+- Build and dependency metadata.
+- Storage paths such as `files`, `_uploads`, `_dumps`, `_inventories`.
 - `phpmyadmin`, `adminer`, `ocsreport`.
-- endpoints de documentos, inventario, API, planejamento, search e knowledge base.
+- Document, inventory, API, planning, search, and knowledge base surfaces.
 
-**CVE**
+**CVE coverage**
 
-- CVEs antigas da base local.
-- CVEs novas extraidas de releases oficiais do GLPI.
-- Janelas por branch (`10.0.x`, `11.0.x`).
-- Active blades seguros para superficies relacionadas a SQLi, XSS, SSRF,
-  documentos, inventario, API, forms, webhooks, templates e auth.
+- Historical CVEs from the local database.
+- Newer CVEs extracted from official GLPI releases.
+- Branch risk windows such as `10.0.x` and `11.0.x`.
+- Active blades for surfaces related to SQLi, XSS, SSRF, documents, inventory,
+  API, forms, webhooks, templates, and authentication.
 
-## Filosofia
+## Version Detection Strategy
 
-GLPI-Killer nao tenta parecer bonito escondendo incerteza. Ele mostra:
+Modern GLPI deployments often hide the version from the login page. GLPI-Killer
+does not stop there. It tries:
 
-- **o que foi testado**;
-- **o que respondeu**;
-- **por que uma versao foi travada ou chutada**;
-- **qual CVE entra na janela daquela versao**;
-- **qual achado e prova e qual achado e so superficie**.
+- explicit page markers;
+- telemetry/status endpoints;
+- exposed package and composer metadata;
+- public source maps and static assets;
+- version-looking asset URLs as candidates;
+- official GLPI release asset hash comparison.
 
-Se o alvo esta velho, mal configurado ou expondo arquivo que nao deveria, o
-relatorio final deixa isso claro. Se nao existe prova suficiente, ele tambem
-diz isso sem inventar vulnerabilidade.
+If multiple official versions share the same public asset hashes, GLPI-Killer
+reports candidates instead of pretending certainty. If a route only proves that
+a feature family exists, it is reported as a surface or hint, not as a locked
+version.
 
-## Configuracao
+## Report Philosophy
+
+GLPI-Killer is built for operators who need evidence, not noise. The final
+report answers:
+
+- what was tested;
+- what responded;
+- why the version was locked or only inferred;
+- which CVEs match the detected version window;
+- which items are proven and which are only reachable surfaces.
+
+If the target is outdated, misconfigured, or leaking files, the report makes it
+obvious. If there is not enough evidence, it says so instead of inventing a
+finding.
+
+## Configuration
 
 Proxy:
 
@@ -192,7 +213,7 @@ PROXY = {
 }
 ```
 
-Headers customizados:
+Custom headers:
 
 ```python
 HEADERS = {
@@ -200,13 +221,13 @@ HEADERS = {
 }
 ```
 
-Versao forcada:
+Forced version:
 
 ```python
 VERSION = "10.0.18"
 ```
 
-## Aviso
+## Legal Notice
 
-GLPI-Killer e uma ferramenta de auditoria ofensiva. Use com autorizacao,
-registre seus testes e trate qualquer achado como dado sensivel.
+GLPI-Killer is an offensive security auditing tool. Use it with authorization,
+log your tests, and treat all findings as sensitive data.
